@@ -1,8 +1,10 @@
 #include "tictactoe/game.hpp"
+#include "tictactoe/input.hpp"
 
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <unordered_set>
 
 using tictactoe::Game;
 using tictactoe::Mark;
@@ -49,6 +51,22 @@ void testInvalidAndOccupiedMoves() {
     check(!game.makeMove(1, Mark::O), "rejects an occupied square");
 }
 
+void testPositionInputParsing() {
+    int position = 0;
+    check(tictactoe::parsePositionInput("4", position) && position == 4,
+          "accepts a whole-number move");
+    check(tictactoe::parsePositionInput("  9  ", position) && position == 9,
+          "accepts surrounding whitespace");
+    check(!tictactoe::parsePositionInput("4x", position),
+          "rejects letters after a number");
+    check(!tictactoe::parsePositionInput("4.5", position),
+          "rejects decimal input");
+    check(!tictactoe::parsePositionInput("4 5", position),
+          "rejects multiple numbers on one line");
+    check(!tictactoe::parsePositionInput("2147483648", position),
+          "rejects a number too large for an integer");
+}
+
 void testDraw() {
     Game game;
     const int positions[] = {1, 2, 3, 5, 4, 7, 6, 9, 8};
@@ -84,16 +102,53 @@ void testAiHasNoMoveOnFinishedBoard() {
     check(game.bestMove(Mark::O) == 0, "returns no move on a full board");
 }
 
+bool aiNeverLoses(Game game, Mark turn, std::unordered_set<std::string>& visited) {
+    if (game.winner() == Mark::X) {
+        return false;
+    }
+    if (game.isFinished()) {
+        return true;
+    }
+
+    const std::string state = game.render() + (turn == Mark::X ? "X" : "O");
+    if (!visited.insert(state).second) {
+        return true;
+    }
+
+    if (turn == Mark::X) {
+        for (int position : game.availableMoves()) {
+            Game next = game;
+            if (!next.makeMove(position, Mark::X) ||
+                !aiNeverLoses(next, Mark::O, visited)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    const int position = game.bestMove(Mark::O);
+    return position != 0 && game.makeMove(position, Mark::O) &&
+           aiNeverLoses(game, Mark::X, visited);
+}
+
+void testAiNeverLosesAgainstAnyHumanMoves() {
+    std::unordered_set<std::string> visited;
+    check(aiNeverLoses(Game{}, Mark::X, visited),
+          "AI never loses across every possible sequence of human moves");
+}
+
 } // namespace
 
 int main() {
     testRowWin();
     testDiagonalWin();
     testInvalidAndOccupiedMoves();
+    testPositionInputParsing();
     testDraw();
     testAiTakesWinningMove();
     testAiBlocksWin();
     testAiHasNoMoveOnFinishedBoard();
+    testAiNeverLosesAgainstAnyHumanMoves();
 
     if (failures != 0) {
         std::cerr << failures << " test(s) failed.\n";
