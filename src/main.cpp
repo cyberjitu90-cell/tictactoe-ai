@@ -1,7 +1,8 @@
 #include "tictactoe/game.hpp"
+#include "tictactoe/input.hpp"
 
 #include <iostream>
-#include <limits>
+#include <string>
 
 int main() {
     using tictactoe::Game;
@@ -16,14 +17,14 @@ int main() {
         int position = 0;
         while (true) {
             std::cout << "Choose a square (1-9), or enter 0 to quit: ";
-            if (!(std::cin >> position)) {
-                if (std::cin.eof()) {
-                    std::cout << "\nGame closed.\n";
-                    return 0;
-                }
-                std::cin.clear();
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                std::cout << "Please enter a number from 1 to 9.\n";
+            std::string input;
+            if (!std::getline(std::cin, input)) {
+                std::cout << "\nGame closed.\n";
+                return 0;
+            }
+
+            if (!tictactoe::parsePositionInput(input, position)) {
+                std::cout << "Please enter one whole number from 1 to 9.\n";
                 continue;
             }
 
